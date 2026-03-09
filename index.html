@@ -51,6 +51,10 @@
       <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
       System Info
     </div>
+    <div class="nav-item" onclick="showSection('crm',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      HW Resources (CRM)
+    </div>
 
     <div class="sidebar-section-label">Interfaces</div>
     <div class="nav-item" onclick="showSection('ports',this)">
@@ -137,7 +141,7 @@
     </div>
     <div class="nav-item" onclick="showSection('logs',this)">
       <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-      Syslog
+      Redis Activity
     </div>
   </nav>
 
@@ -190,7 +194,7 @@
     <!-- CRM / HW RESOURCES -->
     <section id="sec-crm" class="section">
       <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Hardware Resources (CRM)</h1>
-      <div id="crm-bars" class="ports-overview" style="display:flex; flex-direction:column; gap:1.5rem;">
+      <div id="crm-bars" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap:1.5rem; margin-top: 1rem;">
         <!-- Filled by JS -->
       </div>
     </section>
@@ -365,7 +369,7 @@
 
     <!-- SYSLOG -->
     <section id="sec-logs" class="section">
-      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Syslog</h1>
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Redis Activity</h1>
       <div class="log-panel">
         <div class="log-panel-header">System Log <span id="log-note" style="font-size:0.73rem;color:var(--text-muted);font-weight:400"></span></div>
         <div class="log-body" id="log-body"></div>

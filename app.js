@@ -359,16 +359,51 @@ function renderCrm(data) {
   
   if(el) {
     el.innerHTML = items.map(i => {
-      const pct = (i.total === 0) ? 0 : ((i.used / i.total) * 100).toFixed(1);
-      const color = pct > 90 ? 'var(--bg-danger)' : (pct > 75 ? 'var(--bg-warning)' : 'var(--primary)');
+      const pctNum = (i.total === 0) ? 0 : ((i.used / i.total) * 100);
+      const pct = pctNum.toFixed(1);
+      
+      // Determine color based on usage percent
+      let colorClass = 'safe';
+      
+      if (pctNum > 90) {
+        colorClass = 'danger';
+      } else if (pctNum > 75) {
+        colorClass = 'warning';
+      } else if (pctNum > 50) {
+        colorClass = 'primary';
+      }
+      
+      let fillBg = '';
+      let shadowGlow = '';
+      
+      if (colorClass === 'safe') {
+        fillBg = 'var(--green)';
+        shadowGlow = '0 0 10px rgba(34,197,94,0.4)';
+      } else if (colorClass === 'warning') {
+        fillBg = 'var(--yellow)';
+        shadowGlow = '0 0 10px rgba(245,158,11,0.4)';
+      } else if (colorClass === 'danger') {
+        fillBg = 'var(--red)';
+        shadowGlow = '0 0 10px rgba(239,68,68,0.4)';
+      } else {
+        fillBg = 'var(--accent)';
+        shadowGlow = '0 0 10px rgba(59,130,246,0.4)';
+      }
+      
       return `
-        <div>
-          <div style="display:flex; justify-content:space-between; margin-bottom:0.25rem; font-size:0.875rem">
-            <span style="font-weight:600">${i.name}</span>
-            <span style="color:var(--text-muted)">${i.used} / ${i.total} (${pct}%)</span>
+        <div style="padding: 1rem; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.75rem; align-items:center;">
+            <div style="display:flex; align-items:center; gap: 0.5rem;">
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: ${fillBg}; box-shadow: ${shadowGlow}"></div>
+              <span style="font-weight:600; font-size: 0.95rem; color: var(--text-primary); letter-spacing: 0.5px;">${i.name}</span>
+            </div>
+            <div style="text-align: right;">
+              <span style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary)">${pct}%</span>
+              <div style="color:var(--text-secondary); font-size:0.75rem; margin-top:2px;">${i.used.toLocaleString()} / ${i.total.toLocaleString()}</div>
+            </div>
           </div>
-          <div style="height:8px; background:var(--bg-sub); border-radius:4px; overflow:hidden">
-            <div style="height:100%; width:${pct}%; background:${color}; transition:width 0.3s"></div>
+          <div style="height: 10px; background: rgba(0,0,0,0.5); border-radius: 5px; overflow: hidden; position: relative;">
+            <div style="height: 100%; width: ${pct}%; background: ${fillBg}; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 5px; box-shadow: inset 0 0 5px rgba(255,255,255,0.2);"></div>
           </div>
         </div>
       `;
