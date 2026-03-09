@@ -39,18 +39,26 @@ def redis_listener():
         try:
             r = redis.Redis(host=SONIC_IP, port=SONIC_PORT, decode_responses=True)
             p = r.pubsub()
-            # Subscribe to APPL_DB (0), COUNTERS_DB (2), STATE_DB (6)
-            p.psubscribe('__keyevent@0__:*', '__keyevent@6__:*')
+            # Subscribe to APPL_DB (0), COUNTERS_DB (2), CONFIG_DB (4), STATE_DB (6)
+            # We add a specific keyspace for CRM stats on DB2 to see some regular heartbeat activity
+            p.psubscribe('__keyevent@0__:*', '__keyevent@4__:*', '__keyevent@6__:*', '__keyspace@2__:CRM:*')
             for message in p.listen():
                 if message['type'] == 'pmessage':
                     channel = message['channel']
                     data = message['data']
                     t = time.strftime('%b %d %H:%M:%S')
-                    # format e.g., __keyevent@0__:hset -> DB0 hset
-                    db_idx = channel.split('__')[1].replace('keyevent@', '')
-                    db_name = "APPL_DB" if db_idx == '0' else "STATE_DB" if db_idx == '6' else f"DB{db_idx}"
-                    event = channel.split(':')[-1]
-                    recent_logs.appendleft(f"{t} sonic-db event: [{db_name}] {event} on key {data}")
+                    
+                    if 'keyspace@2' in channel:
+                        # db2 keyspace event
+                        event = data # e.g. "hset"
+                        key_name = channel.split(':', 1)[1] if ':' in channel else channel
+                        recent_logs.appendleft(f"{t} sonic-db event: [COUNTERS_DB] {event} on {key_name}")
+                    else:
+                        # keyevent event
+                        db_idx = channel.split('__')[1].replace('keyevent@', '')
+                        db_name = "APPL_DB" if db_idx == '0' else "CONFIG_DB" if db_idx == '4' else "STATE_DB" if db_idx == '6' else f"DB{db_idx}"
+                        event = channel.split(':')[-1]
+                        recent_logs.appendleft(f"{t} sonic-db event: [{db_name}] {event} on key {data}")
         except Exception as e:
             print(f"[*] Redis listener error: {e}")
             time.sleep(5)
