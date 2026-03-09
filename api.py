@@ -27,6 +27,38 @@ CORS(app)
 SONIC_IP   = "172.17.0.2"
 SONIC_PORT = 6379
 
+import threading
+from collections import deque
+
+# Store the last 50 events
+recent_logs = deque(maxlen=50)
+
+def redis_listener():
+    print(f"[*] Starting background Redis listener on {SONIC_IP} for live logs...")
+    while True:
+        try:
+            r = redis.Redis(host=SONIC_IP, port=SONIC_PORT, decode_responses=True)
+            p = r.pubsub()
+            # Subscribe to APPL_DB (0), COUNTERS_DB (2), STATE_DB (6)
+            p.psubscribe('__keyevent@0__:*', '__keyevent@6__:*')
+            for message in p.listen():
+                if message['type'] == 'pmessage':
+                    channel = message['channel']
+                    data = message['data']
+                    t = time.strftime('%b %d %H:%M:%S')
+                    # format e.g., __keyevent@0__:hset -> DB0 hset
+                    db_idx = channel.split('__')[1].replace('keyevent@', '')
+                    db_name = "APPL_DB" if db_idx == '0' else "STATE_DB" if db_idx == '6' else f"DB{db_idx}"
+                    event = channel.split(':')[-1]
+                    recent_logs.appendleft(f"{t} sonic-db event: [{db_name}] {event} on key {data}")
+        except Exception as e:
+            print(f"[*] Redis listener error: {e}")
+            time.sleep(5)
+
+# Start background listener thread
+listener_thread = threading.Thread(target=redis_listener, daemon=True)
+listener_thread.start()
+
 DB_APPL     = 0
 DB_COUNTERS = 2
 DB_CONFIG   = 4
@@ -652,46 +684,20 @@ def crm():
 
 @app.route("/api/logs")
 def logs():
-    """
-    Since this dashboard is 100% Agentless and connects only to Redis,
-    we cannot read OS files like /var/log/syslog directly.
-    Instead, we pull recent events from Redis channels simulating a log feed.
-    """
     target_ip = request.args.get('ip', SONIC_IP)
-    messages = []
-    
-    try:
-        # We will attempt to fetch some keyspace events or recent state changes
-        # as a proxy for "activity logs" since we can't get syslog.
-        r = get_redis(DB_STATE, host=target_ip)
-        
-        # In a real scenario, you might subscribe to channels or read a stream.
-        # Here we'll just check some queues or known state keys to show activity.
-        # Alternatively, we could maintain a background listener and store logs in memory.
-        
-        # For a simple 'pseudo-log' of recent events, let's grab some keys from State DB
-        # and format them as log lines.
-        keys = r.keys("*")
-        # To simulate a log, we'll pick recent FDB or Interface state changes if we had timestamps.
-        # Since we don't, we'll return a sample of currently tracked states.
-        sample_keys = keys[:20] if keys else []
-        
-        for k in sample_keys:
-            val_type = r.type(k)
-            t = time.strftime('%b %d %H:%M:%S')
-            messages.append(f"{t} sonic-db state-update: Key {k} (type: {val_type}) was modified or created.")
-            
+    if target_ip == SONIC_IP:
+        # We collected real events in the background for the default IP
+        messages = list(recent_logs)
         if not messages:
-            messages.append(f"{time.strftime('%b %d %H:%M:%S')} sonic-db info: Connected to {target_ip}. No recent state events found.")
-            
+            messages = ["Waiting for real-time Redis Keyspace events..."]
         return jsonify({
             "lines": messages,
-            "note": "Agentless Mode: Displaying Redis State DB activity. Real Syslog is file-based and unavailable."
+            "note": "Agentless Mode: Displaying live Redis keyspace events (APPL_DB / STATE_DB)."
         })
-    except Exception as e:
-         return jsonify({
-            "lines": [f"Error fetching Redis activity: {e}"],
-            "note": "Agentless Mode Active."
+    else:
+        return jsonify({
+            "lines": ["Live event streaming currently only active for default switch IP."],
+            "note": f"Agentless Mode Connected to {target_ip}."
         })
 
 # ─── Static ───────────────────────────────────────────────────────────────────
