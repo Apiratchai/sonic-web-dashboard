@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SONiC Dashboard</title>
+  <meta name="description" content="Real-time monitoring dashboard for SONiC network switches" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- Offline Banner -->
+<div id="offline-banner">
+  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+  Cannot reach SONiC — showing last known data.
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-logo">
+    <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+    SONiC Dashboard
+  </div>
+  <div class="header-divider"></div>
+  <div class="header-target">
+    <input type="text" id="target-ip" placeholder="Target Switch IP" value="172.17.0.2" />
+  </div>
+  <div id="connection-badge" class="disconnected">
+    <span class="dot"></span><span id="conn-text">Checking…</span>
+  </div>
+  <div class="header-right">
+    <span id="refresh-timer">Refresh in <b id="countdown">10</b>s</span>
+    <button class="btn-refresh" onclick="refreshAll()">
+      <svg id="refresh-icon" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      Refresh
+    </button>
+  </div>
+</header>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-section-label">Overview</div>
+    <div class="nav-item active" onclick="showSection('overview',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      Overview
+    </div>
+    <div class="nav-item" onclick="showSection('system',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+      System Info
+    </div>
+
+    <div class="sidebar-section-label">Interfaces</div>
+    <div class="nav-item" onclick="showSection('ports',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Ports <span class="badge" id="badge-ports">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('interfaces',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      IP Interfaces <span class="badge" id="badge-ifaces">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('vlans',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+      VLANs <span class="badge" id="badge-vlans">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('portchannels',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
+      Port Channels <span class="badge" id="badge-pc">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('fdb',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      MAC / FDB <span class="badge" id="badge-fdb">—</span>
+    </div>
+
+    <div class="sidebar-section-label">Routing</div>
+    <div class="nav-item" onclick="showSection('bgp',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+      BGP Neighbors <span class="badge" id="badge-bgp">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('routes',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+      Routes <span class="badge" id="badge-routes">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('rif',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+      RIF Counters <span class="badge" id="badge-rif">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('neighbors',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
+      ARP / Neighbors <span class="badge" id="badge-neigh">—</span>
+    </div>
+
+    <div class="sidebar-section-label">Security</div>
+    <div class="nav-item" onclick="showSection('acl',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+      ACL <span class="badge" id="badge-acl">—</span>
+    </div>
+    <div class="nav-item" onclick="showSection('system',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+      System Info
+    </div>
+    <div class="nav-item" onclick="showSection('crm',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      HW Resources (CRM)
+    </div>
+
+    <div class="sidebar-section-label">Interfaces</div>
+    <div class="nav-item" onclick="showSection('ports',this)">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Ports <span class="badge" id="badge-ports">—</span>
+    </div>
+
+<!-- [OMITTED PART OF SIDEBAR FOR TRUNCATION IN REPLACE] -->
+<!-- WAIT, the block has to match exact text, so let me just replace around System Info nav-item and System Info section. Oh wait, I am replacing from 100 to 160. That's way too big of a chunk to rewrite accurately. I will cancel this and do a smaller targeted replacement. -->
+    </section>
+
+    <!-- PORTS -->
+    <section id="sec-ports" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>Ports</h1>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('ports','table',this)">Table</button>
+        <button class="tab-btn" onclick="switchTab('ports','counters',this)">Counters</button>
+      </div>
+      <div id="ports-tab-table" class="tab-content active">
+        <div class="table-wrap">
+          <div class="table-header">All Ports <span class="table-count" id="ports-count"></span></div>
+          <div style="overflow-x:auto">
+            <table class="data-table"><thead><tr><th>Port</th><th>Alias</th><th>Description</th><th>Admin</th><th>Oper</th><th>Speed</th><th>MTU</th><th>Autoneg</th><th>FEC</th></tr></thead>
+            <tbody id="ports-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+      <div id="ports-tab-counters" class="tab-content">
+        <div class="table-wrap">
+          <div class="table-header">Port Counters (live) <span class="table-count">Click row for detail</span></div>
+          <div style="overflow-x:auto">
+            <table class="data-table"><thead><tr><th>Port</th><th>RX Bytes</th><th>TX Bytes</th><th>RX Pkts</th><th>TX Pkts</th><th>RX Err</th><th>TX Err</th><th>RX Drop</th><th>TX Drop</th><th>RX Pause</th><th>TX Pause</th></tr></thead>
+            <tbody id="counters-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRM / HW RESOURCES -->
+    <section id="sec-crm" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Hardware Resources (CRM)</h1>
+      <div id="crm-bars" class="ports-overview" style="display:flex; flex-direction:column; gap:1.5rem;">
+        <!-- Filled by JS -->
+      </div>
+    </section>
+
+    <!-- IP INTERFACES -->
+    <section id="sec-interfaces" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>IP Interfaces</h1>
+      <div class="table-wrap">
+        <div class="table-header">IP Prefixes <span class="table-count" id="ifaces-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Type</th><th>Interface</th><th>IP Prefix</th></tr></thead>
+          <tbody id="ifaces-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VLANS -->
+    <section id="sec-vlans" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>VLANs</h1>
+      <div id="vlans-container"></div>
+    </section>
+
+    <!-- PORT CHANNELS -->
+    <section id="sec-portchannels" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>Port Channels</h1>
+      <div class="table-wrap">
+        <div class="table-header">Port Channels <span class="table-count" id="pc-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Name</th><th>Admin</th><th>MTU</th><th>Min Links</th><th>Members</th></tr></thead>
+          <tbody id="pc-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FDB / MAC TABLE -->
+    <section id="sec-fdb" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>MAC / FDB Table</h1>
+      <div class="table-wrap">
+        <div class="table-header">L2 Forwarding Database <span class="table-count" id="fdb-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>VLAN</th><th>MAC Address</th><th>Port</th><th>Type</th></tr></thead>
+          <tbody id="fdb-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BGP -->
+    <section id="sec-bgp" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>BGP Neighbors</h1>
+      <div class="table-wrap">
+        <div class="table-header">BGP Neighbors (CONFIG_DB) <span class="table-count" id="bgp-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Neighbor IP</th><th>Name</th><th>ASN</th><th>Local Addr</th><th>Hold Time</th><th>Keep Alive</th></tr></thead>
+          <tbody id="bgp-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROUTES -->
+    <section id="sec-routes" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>Route Table</h1>
+      <div class="table-wrap">
+        <div class="table-header">APPL_DB Routes <span class="table-count" id="routes-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Prefix</th><th>Nexthop</th><th>Interface</th><th>Protocol</th></tr></thead>
+          <tbody id="routes-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIF COUNTERS -->
+    <section id="sec-rif" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>RIF Counters</h1>
+      <div class="table-wrap">
+        <div class="table-header">Router Interface Counters <span class="table-count" id="rif-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Interface</th><th>RX Packets</th><th>TX Packets</th><th>RX Bytes</th><th>TX Bytes</th><th>RX Errors</th><th>TX Errors</th></tr></thead>
+          <tbody id="rif-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARP / NEIGHBORS -->
+    <section id="sec-neighbors" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>ARP / Neighbors</h1>
+      <div class="table-wrap">
+        <div class="table-header">Neighbor Table (APPL_DB) <span class="table-count" id="neigh-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Interface</th><th>IP Address</th><th>MAC Address</th></tr></thead>
+          <tbody id="neigh-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACL -->
+    <section id="sec-acl" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>ACL</h1>
+      <div id="acl-container"></div>
+    </section>
+
+    <!-- MIRROR -->
+    <section id="sec-mirror" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>Mirror Sessions</h1>
+      <div class="table-wrap">
+        <div class="table-header">Mirror Sessions <span class="table-count" id="mirror-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Name</th><th>Type</th><th>Source Port</th><th>Destination Port</th><th>Direction</th></tr></thead>
+          <tbody id="mirror-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUEUE COUNTERS -->
+    <section id="sec-queues" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>Queue Counters</h1>
+      <div id="queues-container"></div>
+    </section>
+
+    <!-- QOS CONFIG -->
+    <section id="sec-qos" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>QoS Configuration</h1>
+      <div id="qos-container"></div>
+    </section>
+
+    <!-- LLDP -->
+    <section id="sec-lldp" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>LLDP Neighbors</h1>
+      <div class="table-wrap">
+        <div class="table-header">LLDP Entries <span class="table-count" id="lldp-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Local Port</th><th>Remote System</th><th>Remote Port</th><th>Capabilities</th><th>Remote Description</th></tr></thead>
+          <tbody id="lldp-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRANSCEIVERS -->
+    <section id="sec-transceivers" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>Transceivers</h1>
+      <div class="table-wrap">
+        <div class="table-header">SFP/QSFP Info <span class="table-count" id="sfp-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Port</th><th>Type</th><th>Vendor</th><th>Model</th><th>Rev</th><th>Serial</th></tr></thead>
+          <tbody id="sfp-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="sec-features" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>SONiC Features</h1>
+      <div class="table-wrap">
+        <div class="table-header">Feature Status <span class="table-count" id="feat-count"></span></div>
+        <div style="overflow-x:auto">
+          <table class="data-table"><thead><tr><th>Feature</th><th>State</th><th>Auto Restart</th><th>Has Timer</th></tr></thead>
+          <tbody id="feat-tbody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- NTP -->
+    <section id="sec-ntp" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>NTP</h1>
+      <div id="ntp-container"></div>
+    </section>
+
+    <!-- MCLAG -->
+    <section id="sec-mclag" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>MCLAG</h1>
+      <div id="mclag-container"></div>
+    </section>
+
+    <!-- SYSLOG -->
+    <section id="sec-logs" class="section">
+      <h1 class="section-title"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Syslog</h1>
+      <div class="log-panel">
+        <div class="log-panel-header">System Log <span id="log-note" style="font-size:0.73rem;color:var(--text-muted);font-weight:400"></span></div>
+        <div class="log-body" id="log-body"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══ DETAIL DRAWER ═══ -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="detail-drawer">
+  <div class="drawer-header">
+    <div>
+      <div class="drawer-title" id="drawer-title">Port</div>
+      <div class="drawer-subtitle" id="drawer-subtitle"></div>
+    </div>
+    <button class="drawer-close" onclick="closeDrawer()">
+      <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-tabs" id="drawer-tabs-row"></div>
+  <div class="drawer-body" id="drawer-body">
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
