@@ -765,17 +765,38 @@ function renderMclag(data) {
 function renderLogs(data) {
   const el   = document.getElementById('log-body');
   const note = document.getElementById('log-note');
-  if (!data || data.error) { el.innerHTML = '<div class="empty-state"><p>Log not accessible from this host</p></div>'; return; }
-  if (data.note) { note.textContent = data.note; el.innerHTML = `<div class="empty-state"><p>${data.note}</p></div>`; return; }
-  note.textContent = data.file || '';
-  const lines = (data.lines || []).reverse();
+  
+  if (!data || data.error) { 
+    el.innerHTML = '<div class="empty-state"><p>Log not accessible from this host</p></div>'; 
+    return; 
+  }
+  
+  // Set the note text if provided, otherwise clear it or use the file location if it exists
+  if (data.note) {
+      note.textContent = data.note;
+  } else {
+      note.textContent = data.file || '';
+  }
+  
+  // No lines returned
+  if (!data.lines || data.lines.length === 0) {
+      el.innerHTML = `<div class="empty-state"><p>No activity lines found.</p></div>`;
+      return;
+  }
+  
+  // We want to display the lines but we'll reverse them so newest is at the bottom (or top depending on preference, but reverse is what was there)
+  // Actually the backend returns recent keys (it doesn't order them by time strictly because there's no time).
+  // But we'll format them anyway.
+  const lines = data.lines;
+  
   el.innerHTML = lines.map(line => {
     const isErr  = /error|crit|alert|emerg/i.test(line);
     const isWarn = /warn/i.test(line);
     const cls    = isErr ? 'log-err' : isWarn ? 'log-warn' : '';
+    // Format timestamp nicely if we can match it
     const fmt    = line.replace(/^([A-Za-z]{3}\s+\d+\s+[\d:]+)/, '<span class="log-ts">$1</span>');
     return `<div class="log-line ${cls}">${fmt}</div>`;
-  }).join('') || '<div class="empty-state"><p>No lines</p></div>';
+  }).join('');
 }
 
 /* ═══════════════════════════════════╗
